@@ -26,7 +26,7 @@ object AttachmentRemoval {
     fun Modifier.attachmentRemovalExit(exit: Float, reduceMotion: Boolean): Modifier {
         val p = exit.coerceIn(0f, 1f)
         if (reduceMotion) return graphicsLayer { alpha = 1f - p }
-        val blurred = if (p > 0f) blur(MotionTunables.blurSubtle.value * p) else this
+        val blurred = if (p > 0f && android.os.Build.VERSION.SDK_INT >= 31) blur(MotionTunables.blurSubtle.value * p) else this
         return blurred.graphicsLayer {
             val scale = 1f + (MotionTunables.swapScale.value - 1f) * p
             scaleX = scale
