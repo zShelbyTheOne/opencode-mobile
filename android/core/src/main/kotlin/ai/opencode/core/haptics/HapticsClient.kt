@@ -151,7 +151,13 @@ internal class LiveHaptics(context: Context) {
 
     private val tracer = Executors.newSingleThreadExecutor { Thread(it, "haptics-trace").apply { isDaemon = true } }
 
-    private val touch = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+    // VibrationAttributes is API 33; below that vibrate without attributes.
+    private val touch: VibrationAttributes? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+        } else {
+            null
+        }
     private val grainEffects = arrayOfNulls<VibrationEffect>(FieldGrain.Kind.entries.size * FieldGrain.LEVELS)
 
     /** One field grain: a single primitive on touch attributes, or nothing without primitive support. */
@@ -167,7 +173,14 @@ internal class LiveHaptics(context: Context) {
             effect = VibrationEffect.startComposition().addPrimitive(primitive, FieldGrain.scale(level)).compose()
             grainEffects[index] = effect
         }
-        runCatching { vibrator.vibrate(effect, touch) }
+        runCatching {
+            val attributes = touch
+            if (attributes != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(effect, attributes)
+            } else {
+                vibrator.vibrate(effect)
+            }
+        }
             .onFailure { AppLog.app.error { "Field haptic failed: ${it::class.java.simpleName}" } }
     }
 
