@@ -494,7 +494,7 @@ private class SpeechSetup(private val context: Context) {
      */
     private suspend fun setup(install: Boolean): Language = mutex.withLock {
         resolved?.let { return it }
-        val onDevice = withContext(Dispatchers.Main) { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
+        val onDevice = Build.VERSION.SDK_INT >= 31 && withContext(Dispatchers.Main) { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
         val available = withContext(Dispatchers.Main) { SpeechRecognizer.isRecognitionAvailable(context) }
         if (!onDevice && !available) throw DictationError.LocaleUnsupported()
         val support = withTimeoutOrNull(INSTALL_WAIT) { support(onDevice) }
@@ -518,7 +518,9 @@ private class SpeechSetup(private val context: Context) {
     }
 
     /** What the recognizer supports, or nil when it can't say (dictation then tries the current language). */
-    private suspend fun support(onDevice: Boolean): RecognitionSupport? = withContext(Dispatchers.Main) {
+    private suspend fun support(onDevice: Boolean): RecognitionSupport? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        return withContext(Dispatchers.Main) {
         val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         try {
             suspendCancellableCoroutine { continuation ->
@@ -539,10 +541,13 @@ private class SpeechSetup(private val context: Context) {
         } finally {
             recognizer.destroy()
         }
+        }
     }
 
     /** Downloads the on-device model for [language]: true installed, null scheduled, false when it won't be there. */
-    private suspend fun install(language: String): Boolean? = withContext(Dispatchers.Main) {
+    private suspend fun install(language: String): Boolean? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        return withContext(Dispatchers.Main) {
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         try {
@@ -555,6 +560,7 @@ private class SpeechSetup(private val context: Context) {
             }
         } finally {
             recognizer.destroy()
+        }
         }
     }
 
