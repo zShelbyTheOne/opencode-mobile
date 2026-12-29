@@ -519,9 +519,10 @@ private class SpeechSetup(private val context: Context) {
 
     /** What the recognizer supports, or nil when it can't say (dictation then tries the current language). */
     private suspend fun support(onDevice: Boolean): RecognitionSupport? {
+        // checkRecognitionSupport is API 33; below that dictation tries the current language.
         if (Build.VERSION.SDK_INT < 33) return null
         return withContext(Dispatchers.Main) {
-        val recognizer = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         try {
             suspendCancellableCoroutine { continuation ->
                 recognizer.checkRecognitionSupport(
@@ -546,7 +547,8 @@ private class SpeechSetup(private val context: Context) {
 
     /** Downloads the on-device model for [language]: true installed, null scheduled, false when it won't be there. */
     private suspend fun install(language: String): Boolean? {
-        if (Build.VERSION.SDK_INT < 33) return null
+        // triggerModelDownload is API 33; on Android 12 the model can't be fetched from here.
+        if (Build.VERSION.SDK_INT < 33) return false
         return withContext(Dispatchers.Main) {
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
