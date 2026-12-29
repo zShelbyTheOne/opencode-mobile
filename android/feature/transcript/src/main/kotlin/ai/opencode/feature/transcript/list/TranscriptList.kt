@@ -174,6 +174,10 @@ private class TranscriptListPosition(val state: LazyListState, anchor: Pair<Stri
 @Composable
 private fun ReplySelectionBackHandler(selection: TranscriptReplySelection) {
     if (!selection.isSelected || WindowInsets.isImeVisible) return
+    if (android.os.Build.VERSION.SDK_INT < 33) {
+        androidx.activity.compose.BackHandler { selection.clear(byReader = true) }
+        return
+    }
     val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity, selection) {
         val callback = OnBackInvokedCallback { selection.clear(byReader = true) }
