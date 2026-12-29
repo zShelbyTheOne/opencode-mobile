@@ -222,7 +222,7 @@ class MainActivity : ComponentActivity(), SessionKeyboardShortcutHost {
                     false -> UiModeManager.MODE_NIGHT_NO
                     null -> UiModeManager.MODE_NIGHT_AUTO
                 }
-                uiModeManager.setApplicationNightMode(mode)
+                if (android.os.Build.VERSION.SDK_INT >= 31) uiModeManager.setApplicationNightMode(mode)
             }
         }
     }
