@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +51,7 @@ fun ConnectionScopeView(monitor: ConnectionMonitor, isHidden: Boolean, modifier:
     var frame by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(isPaused, reduceMotion) {
-        if (isPaused || reduceMotion) return@LaunchedEffect
+        if (isPaused || reduceMotion || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
         // After a pause the afterglow starts fresh instead of smearing the gap.
         renderer.resetClock()
         var last = 0L
@@ -166,8 +167,13 @@ internal class ConnectionScopeRenderer {
     var highContrast = false
 
     private val raster = ConnectionTraceRaster()
-    private val shader = RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT)
-    private val brush = ShaderBrush(shader)
+    private val shader: RuntimeShader? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT)
+        } else {
+            null
+        }
+    private val brush = shader?.let { ShaderBrush(it) }
     private var grid: DotScopeGrid? = null
     /** Two fields, alternated per frame, so the render thread never reads one being written. */
     private var fields: List<Pair<Bitmap, BitmapShader>> = emptyList()
@@ -194,7 +200,9 @@ internal class ConnectionScopeRenderer {
             fields = List(2) {
                 val bitmap = Bitmap.createBitmap(next.columns, next.rows, Bitmap.Config.ARGB_8888)
                 bitmap to BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                    filterMode = BitmapShader.FILTER_MODE_NEAREST
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        filterMode = BitmapShader.FILTER_MODE_NEAREST
+                    }
                 }
             }
             frameIndex = 0
@@ -203,6 +211,9 @@ internal class ConnectionScopeRenderer {
     }
 
     fun draw(scope: DrawScope, monitor: ConnectionMonitor) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val shader = this.shader ?: return
+        val brush = this.brush ?: return
         val grid = prepareGrid(scope) ?: return
         if (fields.isEmpty()) return
         val (bitmap, fieldShader) = fields[frameIndex]
