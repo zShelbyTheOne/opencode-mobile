@@ -381,17 +381,24 @@ private object LiveLocation {
 
     @Suppress("MissingPermission") // Checked in current().
     private fun updates(context: Context, manager: LocationManager) = callbackFlow {
-        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val providers = (if (android.os.Build.VERSION.SDK_INT >= 31) listOf(LocationManager.FUSED_PROVIDER) else emptyList()) +
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { it in manager.allProviders && manager.isProviderEnabled(it) }
         if (providers.isEmpty()) {
             close(LocationClientError.Unavailable)
             return@callbackFlow
         }
         val listener = LocationListener { trySend(it) }
-        val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
         val executor: Executor = context.mainExecutor
         for (provider in providers) {
-            runCatching { manager.requestLocationUpdates(provider, request, executor, listener) }
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    val request = LocationRequest.Builder(1_000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+                    manager.requestLocationUpdates(provider, request, executor, listener)
+                } else {
+                    manager.requestLocationUpdates(provider, 1_000L, 0f, executor, listener)
+                }
+            }
         }
         awaitClose { manager.removeUpdates(listener) }
     }
@@ -421,6 +428,14 @@ private object LiveLocation {
 
     private suspend fun reverseGeocode(context: Context, fix: Location): Address? {
         if (!Geocoder.isPresent()) return null
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return withTimeoutOrNull(geocodeTimeout) {
+                withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    runCatching { Geocoder(context).getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull() }.getOrNull()
+                }
+            }
+        }
         return withTimeoutOrNull(geocodeTimeout) {
             suspendCancellableCoroutine { continuation ->
                 runCatching {
