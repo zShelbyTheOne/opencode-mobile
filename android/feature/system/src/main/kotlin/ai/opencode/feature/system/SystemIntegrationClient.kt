@@ -224,7 +224,7 @@ internal object SystemIntegrationEffects {
                     directory = directory.publish(job.server)
                     directory.write(file)
                     AppLog.app.debug { "System directory published sessions=${job.server.sessions.size}" }
-                    SystemSearchIndex.index(context, job.server, previous)
+                    if (android.os.Build.VERSION.SDK_INT >= 31) SystemSearchIndex.index(context, job.server, previous)
                 }
                 updateControls(context, directory)
                 setQuickActions(context, SystemQuickAction.items(job.server, job.voiceAvailable))
@@ -236,7 +236,7 @@ internal object SystemIntegrationEffects {
                 directory = directory.removeServer(job.key)
                 directory.write(file)
                 updateControls(context, directory)
-                SystemSearchIndex.remove(context, job.key)
+                if (android.os.Build.VERSION.SDK_INT >= 31) SystemSearchIndex.remove(context, job.key)
                 if (wasCurrent) setQuickActions(context, emptyList())
             }
         }
