@@ -5,6 +5,7 @@ import ai.opencode.core.tuning.TunableSpring
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.os.Build
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -368,8 +369,8 @@ internal class ResonanceFieldRenderer {
      */
     fun draw(
         canvas: Canvas,
-        ground: RuntimeShader,
-        mark: RuntimeShader,
+        ground: RuntimeShader?,
+        mark: RuntimeShader?,
         scene: ResonanceFieldScene,
         now: Double,
         width: Float,
@@ -414,13 +415,13 @@ internal class ResonanceFieldRenderer {
         worker = null
     }
 
-    private fun drawFrame(canvas: Canvas, frame: ResonanceFieldFrame, ground: RuntimeShader, mark: RuntimeShader, width: Float, height: Float) {
+    private fun drawFrame(canvas: Canvas, frame: ResonanceFieldFrame, ground: RuntimeShader?, mark: RuntimeShader?, width: Float, height: Float) {
         val c = frame.cells
         val k = frame.density
         val dark = frame.dark
         val wc = ResonanceFieldCells.sat(c.wc)
         val we = ResonanceFieldCells.sat(c.we)
-        if (frame.over < 1f) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && frame.over < 1f && ground != null) {
             ground.setFloatUniform("k", k)
             ground.setFloatUniform("mc", c.markX, c.markY)
             ground.setFloatUniform("dark", dark)
@@ -452,7 +453,7 @@ internal class ResonanceFieldRenderer {
         }
 
         val markAlpha = frame.visible * (1f - frame.over)
-        if (markAlpha > 0.002f) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && markAlpha > 0.002f && mark != null) {
             mark.setFloatUniform("k", k)
             mark.setFloatUniform("mc", c.markX, c.markY)
             mark.setFloatUniform("mu", MU.toFloat())
