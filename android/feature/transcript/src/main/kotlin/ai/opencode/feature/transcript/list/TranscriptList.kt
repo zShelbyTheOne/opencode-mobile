@@ -174,12 +174,9 @@ private class TranscriptListPosition(val state: LazyListState, anchor: Pair<Stri
 @Composable
 private fun ReplySelectionBackHandler(selection: TranscriptReplySelection) {
     if (!selection.isSelected || WindowInsets.isImeVisible) return
-    if (android.os.Build.VERSION.SDK_INT < 33) {
-        androidx.activity.compose.BackHandler { selection.clear(byReader = true) }
-        return
-    }
     val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity, selection) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return@DisposableEffect onDispose { }
         val callback = OnBackInvokedCallback { selection.clear(byReader = true) }
         // At the app's own priority, registered as the selection begins: what opens over it later
         // (the drawer, a menu, an in-window sheet) registers after it and takes Back first.
