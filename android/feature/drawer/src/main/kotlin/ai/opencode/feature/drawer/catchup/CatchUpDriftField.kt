@@ -3,6 +3,7 @@ package ai.opencode.feature.drawer.catchup
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.RuntimeShader
+import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.WindowInsets
@@ -55,7 +56,7 @@ fun CatchUpDriftFieldView(isFinished: Boolean, modifier: Modifier = Modifier) {
         finishStart = if (isFinished) CatchUpDriftRenderer.clock() else null
     }
     LaunchedEffect(isStill, isPaused) {
-        if (isStill || isPaused) return@LaunchedEffect
+        if (isStill || isPaused || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
         // A slow drift: 30 frames a second look the same as 60, so the field redraws only every
         // other frame or so (a little early, so 60 Hz lands on every second).
         val frameSeconds = 1.0 / CatchUpDriftRenderer.FRAMES_PER_SECOND
@@ -68,6 +69,7 @@ fun CatchUpDriftFieldView(isFinished: Boolean, modifier: Modifier = Modifier) {
     }
 
     Canvas(modifier.clearAndSetSemantics {}) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@Canvas
         val scale = density.density
         val shader = renderer.update(
             widthPx = size.width,
@@ -104,7 +106,8 @@ internal fun rememberTouchExplorationEnabled(): Boolean {
 }
 /** Owns the shader and its uniforms. */
 internal class CatchUpDriftRenderer {
-    private val shader = RuntimeShader(SHADER)
+    private val shader: RuntimeShader? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(SHADER) else null
     private val startTime = clock()
 
     fun update(
@@ -119,6 +122,8 @@ internal class CatchUpDriftRenderer {
         safeTopPx: Float,
         safeBottomPx: Float,
     ): RuntimeShader? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val shader = this.shader ?: return null
         if (widthPx < 1 || heightPx < 1 || scale <= 0) return null
         val widthPt = widthPx / scale
         val heightPt = heightPx / scale
