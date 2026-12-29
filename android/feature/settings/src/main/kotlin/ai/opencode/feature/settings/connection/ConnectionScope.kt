@@ -173,7 +173,7 @@ internal class ConnectionScopeRenderer {
         } else {
             null
         }
-    private val brush = shader?.let { ShaderBrush(it) }
+    private val brush = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) shader?.let { ShaderBrush(it) } else null
     private var grid: DotScopeGrid? = null
     /** Two fields, alternated per frame, so the render thread never reads one being written. */
     private var fields: List<Pair<Bitmap, BitmapShader>> = emptyList()
