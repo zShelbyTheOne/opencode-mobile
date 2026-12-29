@@ -194,10 +194,18 @@ object ComposerPickers {
      * when the server takes uploads ([includesVideos]). Needs no storage permission.
      */
     fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean): Intent {
-        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
-        if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
-        if (!includesVideos) intent.type = "image/*"
-        return intent
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
+            if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
+            if (!includesVideos) intent.type = "image/*"
+            return intent
+        }
+        // Android 11/12 have no system photo picker; the document picker covers photos too.
+        return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (includesVideos) "*/*" else "image/*"
+            if (maxItems > 1) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
     }
 
     /** The picked URIs of an `ACTION_OPEN_DOCUMENT` / `ACTION_PICK_IMAGES` result, in order. */
